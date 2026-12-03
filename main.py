@@ -8,10 +8,12 @@ from src.extractor import (
     save_llm_outputs,
 )
 from src.comparator import (
+    load_yaml_inputs,
     compare_kde_names,
     compare_kde_requirements,
 )
 from src.executor import (
+    load_text_inputs,
     export_hadolint_csv,
     map_differences_to_hadolint_rules,
     run_hadolint,
@@ -90,8 +92,17 @@ def main():
             "Expected exactly two KDE result dictionaries."
         )
 
-    first = results[result_keys[0]]
-    second = results[result_keys[1]]
+    stem1 = Path(args.document1).stem
+    stem2 = Path(args.document2).stem
+
+    if stem1 == stem2:
+        yaml1 = task1_dir / f"{stem1}-input1-kdes.yaml"
+        yaml2 = task1_dir / f"{stem2}-input2-kdes.yaml"
+    else:
+        yaml1 = task1_dir / f"{stem1}-kdes.yaml"
+        yaml2 = task1_dir / f"{stem2}-kdes.yaml"
+
+    first, second = load_yaml_inputs(yaml1, yaml2)
 
     names_file = (
         task2_dir / "kde_name_differences.txt"
@@ -115,11 +126,13 @@ def main():
 
     rules_file = task3_dir / "hadolint_rules.txt"
 
+    comparison_inputs = load_text_inputs(
+        names_file,
+        requirements_file,
+    )
+
     rules_text = map_differences_to_hadolint_rules(
-        (
-            names_text,
-            requirements_text,
-        ),
+        comparison_inputs,
         rules_file,
     )
 
@@ -157,4 +170,7 @@ def main():
 
 
 if __name__ == "__main__":
+    from multiprocessing import freeze_support
+
+    freeze_support()
     main()
