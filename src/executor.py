@@ -14,6 +14,7 @@ import pandas as pd
 
 
 NO_DIFFERENCES_FOUND = "NO DIFFERENCES FOUND"
+NO_MAPPING_FOUND = "NO MAPPING FOUND"
 
 TASK2_NO_DIFFERENCE_MESSAGES = {
     "NO DIFFERENCES IN REGARDS TO ELEMENT NAMES",
@@ -384,8 +385,8 @@ def map_differences_to_hadolint_rules(
     Map Task 2 differences to relevant Hadolint rules.
 
     Pattern matching is explicitly permitted by the project.
-    If differences exist but no narrow mapping can be found,
-    all Hadolint DL rules are returned conservatively.
+    If differences exist but no Hadolint rule maps to them,
+    return NO MAPPING FOUND.
     """
 
     if not isinstance(text_inputs, (tuple, list)):
@@ -428,18 +429,12 @@ def map_differences_to_hadolint_rules(
             ):
                 matched_rules.add(rule_id)
 
-        # A difference exists but the manual mapping cannot
-        # associate it with a narrower Dockerfile rule.
-        # Conservatively scan all Hadolint rules rather than
-        # incorrectly treating the documents as unchanged.
         if not matched_rules:
-            matched_rules = set(
-                ALL_HADOLINT_RULES
+            result = NO_MAPPING_FOUND
+        else:
+            result = "\n".join(
+                sorted(matched_rules)
             )
-
-        result = "\n".join(
-            sorted(matched_rules)
-        )
 
     if output_file is not None:
         path = Path(output_file)
@@ -464,8 +459,9 @@ def run_hadolint(
     """
     Execute Hadolint on Dockerfiles from a ZIP file or directory.
 
-    If rules_file contains NO DIFFERENCES FOUND, Hadolint runs
-    normally with all available rules. Otherwise all documented
+    If rules_file contains NO DIFFERENCES FOUND or
+    NO MAPPING FOUND, Hadolint runs normally with all available
+    rules. Otherwise all documented
     DL rules except the selected rules are ignored and the final
     results are filtered to the selected rule IDs.
     """
@@ -502,9 +498,10 @@ def run_hadolint(
             "Hadolint rules file is empty."
         )
 
-    run_all_rules = (
-        rules_text == NO_DIFFERENCES_FOUND
-    )
+    run_all_rules = rules_text in {
+        NO_DIFFERENCES_FOUND,
+        NO_MAPPING_FOUND,
+    }
 
     selected_rules = set(
         re.findall(

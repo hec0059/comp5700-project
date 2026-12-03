@@ -11,6 +11,7 @@ import pytest
 import src.executor as executor
 from src.executor import (
     NO_DIFFERENCES_FOUND,
+    NO_MAPPING_FOUND,
     export_hadolint_csv,
     load_text_inputs,
     map_differences_to_hadolint_rules,
@@ -85,6 +86,21 @@ def test_map_differences_to_hadolint_rules(
     assert (
         no_difference
         == NO_DIFFERENCES_FOUND
+    )
+
+    no_mapping = (
+        map_differences_to_hadolint_rules(
+            (
+                "Unrelated Element",
+                "Unrelated Element,"
+                "A requirement with no Dockerfile mapping",
+            )
+        )
+    )
+
+    assert (
+        no_mapping
+        == NO_MAPPING_FOUND
     )
 
 
@@ -246,6 +262,24 @@ def test_run_hadolint(
         "__MACOSX" not in value
         for value in dataframe["FilePath"]
     )
+
+    # The assignment also requires NO MAPPING FOUND
+    # to execute Hadolint with all available rules.
+    rules_file.write_text(
+        "NO MAPPING FOUND\n",
+        encoding="utf-8",
+    )
+
+    commands.clear()
+
+    no_mapping_dataframe = run_hadolint(
+        archive_path,
+        rules_file,
+    )
+
+    assert len(commands) == 1
+    assert "--ignore" not in commands[0]
+    assert len(no_mapping_dataframe) == 2
 
 
 def test_export_hadolint_csv(
